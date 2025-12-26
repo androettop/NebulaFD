@@ -394,15 +394,31 @@ namespace Nebula.Core.Data.Chunks.FrameChunks
                                     break;
                                 default:
                                     (newOC as MFAExtensionObject).Type = -1;
-                                    Extension ext = NebulaCore.PackageData.Extensions.Exts[newOI.ObjectType - 32];
-                                    (newOC as MFAExtensionObject).Name = ext.Name;
-                                    (newOC as MFAExtensionObject).FileName = ext.FileName;
-                                    (newOC as MFAExtensionObject).Magic = (uint)ext.MagicNumber;
-                                    (newOC as MFAExtensionObject).SubType = ext.SubType;
-                                    (newOC as MFAExtensionObject).Version = oldOC.ObjectExtension.ExtensionVersion;
-                                    (newOC as MFAExtensionObject).ID = oldOC.ObjectExtension.ExtensionID;
-                                    (newOC as MFAExtensionObject).Private = oldOC.ObjectExtension.ExtensionPrivate;
-                                    (newOC as MFAExtensionObject).Data = oldOC.ObjectExtension.ExtensionData;
+                                    int extKey = newOI.ObjectType - 32;
+                                    if (NebulaCore.PackageData.Extensions.Exts.ContainsKey(extKey))
+                                    {
+                                        Extension ext = NebulaCore.PackageData.Extensions.Exts[extKey];
+                                        (newOC as MFAExtensionObject).Name = ext.Name;
+                                        (newOC as MFAExtensionObject).FileName = ext.FileName;
+                                        (newOC as MFAExtensionObject).Magic = (uint)ext.MagicNumber;
+                                        (newOC as MFAExtensionObject).SubType = ext.SubType;
+                                        (newOC as MFAExtensionObject).Version = oldOC.ObjectExtension.ExtensionVersion;
+                                        (newOC as MFAExtensionObject).ID = oldOC.ObjectExtension.ExtensionID;
+                                        (newOC as MFAExtensionObject).Private = oldOC.ObjectExtension.ExtensionPrivate;
+                                        (newOC as MFAExtensionObject).Data = oldOC.ObjectExtension.ExtensionData;
+                                    }
+                                    else
+                                    {
+                                        // Extension not found, use default values
+                                        (newOC as MFAExtensionObject).Name = "Unknown Extension";
+                                        (newOC as MFAExtensionObject).FileName = "";
+                                        (newOC as MFAExtensionObject).Magic = 0;
+                                        (newOC as MFAExtensionObject).SubType = "";
+                                        (newOC as MFAExtensionObject).Version = oldOC.ObjectExtension.ExtensionVersion;
+                                        (newOC as MFAExtensionObject).ID = oldOC.ObjectExtension.ExtensionID;
+                                        (newOC as MFAExtensionObject).Private = oldOC.ObjectExtension.ExtensionPrivate;
+                                        (newOC as MFAExtensionObject).Data = oldOC.ObjectExtension.ExtensionData;
+                                    }
                                     break;
                             }
 

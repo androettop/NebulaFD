@@ -14,7 +14,14 @@ namespace Nebula.Core.Data.Chunks.AppChunks
 
         public override void ReadCCN(ByteReader reader, params object[] extraInfo)
         {
-            Strings = new string[reader.ReadInt()];
+            int count = reader.ReadInt();
+            if (count < 0 || count > 100000) // Sanity check
+            {
+                Strings = new string[0];
+                return;
+            }
+            
+            Strings = new string[count];
             for (int i = 0; i < Strings.Length; i++)
                 Strings[i] = reader.ReadYuniversal();
 

@@ -17,37 +17,49 @@ namespace Nebula.Core.Data.Chunks.ObjectChunks.ObjectCommon
             ushort altStrOffset = reader.ReadUShort();
             reader.ReadUShort();
 
-            reader.Seek(baseOffset + altValOffset);
-            short altValCnt = reader.ReadShort();
-            List<ushort> altValOffsets = new();
-            for (int i = 0; i < altValCnt; i++)
-                altValOffsets.Add(reader.ReadUShort());
-            for (int i = 0; i < altValCnt; i++)
+            // Read alterable values
+            if (altValOffset > 0 && baseOffset + altValOffset < reader.Size())
             {
-                reader.Seek(baseOffset + altValOffset + altValOffsets[i]);
-                oC.ObjectAlterableValues.Names[i] = reader.ReadYuniversal();
+                reader.Seek(baseOffset + altValOffset);
+                short altValCnt = reader.ReadShort();
+                List<ushort> altValOffsets = new();
+                for (int i = 0; i < altValCnt; i++)
+                    altValOffsets.Add(reader.ReadUShort());
+                for (int i = 0; i < altValCnt; i++)
+                {
+                    reader.Seek(baseOffset + altValOffset + altValOffsets[i]);
+                    oC.ObjectAlterableValues.Names[i] = reader.ReadYuniversal();
+                }
             }
 
-            reader.Seek(baseOffset + altFlgOffset);
-            short altFlgCnt = reader.ReadShort();
-            List<ushort> altFlgOffsets = new();
-            for (int i = 0; i < altFlgCnt; i++)
-                altFlgOffsets.Add(reader.ReadUShort());
-            for (int i = 0; i < altFlgCnt; i++)
+            // Read alterable flags
+            if (altFlgOffset > 0 && baseOffset + altFlgOffset < reader.Size())
             {
-                reader.Seek(baseOffset + altFlgOffset + altFlgOffsets[i]);
-                oC.ObjectAlterableValues.FlagNames[i] = reader.ReadYuniversal();
+                reader.Seek(baseOffset + altFlgOffset);
+                short altFlgCnt = reader.ReadShort();
+                List<ushort> altFlgOffsets = new();
+                for (int i = 0; i < altFlgCnt; i++)
+                    altFlgOffsets.Add(reader.ReadUShort());
+                for (int i = 0; i < altFlgCnt; i++)
+                {
+                    reader.Seek(baseOffset + altFlgOffset + altFlgOffsets[i]);
+                    oC.ObjectAlterableValues.FlagNames[i] = reader.ReadYuniversal();
+                }
             }
 
-            reader.Seek(baseOffset + altStrOffset);
-            short altStrCnt = reader.ReadShort();
-            List<ushort> altStrOffsets = new();
-            for (int i = 0; i < altStrCnt; i++)
-                altStrOffsets.Add(reader.ReadUShort());
-            for (int i = 0; i < altStrCnt; i++)
+            // Read alterable strings
+            if (altStrOffset > 0 && baseOffset + altStrOffset < reader.Size())
             {
-                reader.Seek(baseOffset + altStrOffset + altStrOffsets[i]);
-                oC.ObjectAlterableStrings.Names[i] = reader.ReadYuniversal();
+                reader.Seek(baseOffset + altStrOffset);
+                short altStrCnt = reader.ReadShort();
+                List<ushort> altStrOffsets = new();
+                for (int i = 0; i < altStrCnt; i++)
+                    altStrOffsets.Add(reader.ReadUShort());
+                for (int i = 0; i < altStrCnt; i++)
+                {
+                    reader.Seek(baseOffset + altStrOffset + altStrOffsets[i]);
+                    oC.ObjectAlterableStrings.Names[i] = reader.ReadYuniversal();
+                }
             }
         }
 
