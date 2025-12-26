@@ -57,10 +57,11 @@ namespace Nebula.Core.Utilities
             int command = img.ImageData[position];
             bool rleLoop = false;
             bool rleCommander = false;
-            bool trace = img.Handle == 3 || img.Handle == 116 || img.Handle == 122 || img.Handle == 123;
+            bool trace = img.Handle == 72 || img.Handle == 73 || img.Handle == 80 || img.Handle == 81;
             
-            // Apply pixel remapping for images with (width*3) % 4 == 1
-            bool remapPixels = rle && (img.Width * 3) % 4 == 1;
+            // Apply pixel remapping for images with (width*3) % 4 == 1 or (width*3) % 4 == 3
+            int widthMod = (img.Width * 3) % 4;
+            bool remapPixels = rle && (widthMod == 1 || widthMod == 3);
             
             if (rle)
                 position++;
