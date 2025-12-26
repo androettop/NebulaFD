@@ -145,12 +145,43 @@ namespace Nebula.Core.Data.Chunks.BankChunks.Images
                     if (ImageData.Length == 0)
                         return new Bitmap(1, 1);
 
+                    if (Width <= 0 || Height <= 0)
+                    {
+                        Logger.LogType(typeof(Image), $"Invalid dimensions handle={Handle} w={Width} h={Height}", NebulaCore.ColorRules[0]);
+                        return new Bitmap(1, 1);
+                    }
+
                     BitmapCache = new Bitmap(Width, Height);
                     var bmpData = BitmapCache.LockBits(new Rectangle(0, 0, Width, Height),
                                                         ImageLockMode.WriteOnly,
                                                         PixelFormat.Format32bppArgb);
 
                     byte[] colorArray = GetData();
+
+                    if (colorArray == null)
+                    {
+                        Logger.LogType(typeof(Image), $"colorArray null handle={Handle} gm={GraphicMode} size={ImageData.Length}", NebulaCore.ColorRules[0]);
+                        BitmapCache.UnlockBits(bmpData);
+                        throw new InvalidOperationException($"Image {Handle} returned null colorArray");
+                    }
+
+                    int expected = Width * Height * 4;
+                    if (colorArray.Length < expected)
+                    {
+                        Logger.LogType(typeof(Image), $"colorArray short handle={Handle} gm={GraphicMode} len={colorArray.Length} expected={expected} flags={Flags.Value} imageDataLen={ImageData.Length}", NebulaCore.ColorRules[0]);
+                        // Pad with zeros to avoid overflow; image will be partially blank but keeps dump alive.
+                        byte[] padded = new byte[expected];
+                        Buffer.BlockCopy(colorArray, 0, padded, 0, colorArray.Length);
+                        colorArray = padded;
+                    }
+                    else if (colorArray.Length > expected)
+                    {
+                        Logger.LogType(typeof(Image), $"colorArray long handle={Handle} gm={GraphicMode} len={colorArray.Length} expected={expected} flags={Flags.Value} imageDataLen={ImageData.Length}", NebulaCore.ColorRules[0]);
+                        // Trim to expected to match bitmap stride.
+                        byte[] trimmed = new byte[expected];
+                        Buffer.BlockCopy(colorArray, 0, trimmed, 0, expected);
+                        colorArray = trimmed;
+                    }
 
                     if (!IsMasked && colorArray != null)
                     {

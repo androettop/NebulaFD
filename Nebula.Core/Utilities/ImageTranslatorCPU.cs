@@ -24,6 +24,9 @@ namespace Nebula.Core.Utilities
                 case 8:
                     colorModeSize = 4;
                     break;
+                case 4:
+                    // 24bpp masked rows are padded to 4-byte alignment in Fusion 1.5/2.x
+                    return (4 - ((img.Width * 3) % 4)) % 4;
             }
 
             if (!img.Flags["RLET"] || NebulaCore.Plus || NebulaCore.Fusion < 2.0f)
@@ -48,24 +51,43 @@ namespace Nebula.Core.Utilities
         {
             byte[] colorArray = new byte[img.Width * img.Height * 4];
             int stride = img.Width * 4;
-            int pad = GetPadding(img);
+            bool rle = img.Flags["RLE"] || img.Flags["RLEW"] || img.Flags["RLET"];
+            int pad = rle ? 0 : GetPadding(img);
             int position = 0;
             int command = img.ImageData[position];
             bool rleLoop = false;
             bool rleCommander = false;
-            bool rle = img.Flags["RLE"] || img.Flags["RLEW"] || img.Flags["RLET"];
+            bool trace = img.Handle == 2 || img.Handle == 3;
             if (rle)
                 position++;
+
+            if (trace)
+            {
+                Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 trace start handle={img.Handle} gm={img.GraphicMode} size={img.Width}x{img.Height} flags={img.Flags.Value} len={img.ImageData.Length} rle={rle} pad={pad} cmd={command}", NebulaCore.ColorRules[4]);
+            }
 
             byte r = 0;
             byte g = 0;
             byte b = 0;
+            int len = img.ImageData.Length;
+            bool logged = false;
             for (int y = 0; y < img.Height; y++)
             {
+                int rowStart = position;
                 for (int x = 0; x < img.Width; x++)
                 {
                     if (!rle || !rleLoop || rleCommander)
                     {
+                        if (position + 2 >= len)
+                        {
+                            if (!logged)
+                            {
+                                Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 underflow handle={img.Handle} gm={img.GraphicMode} size={img.Width}x{img.Height} flags={img.Flags.Value} imageDataLen={len} pos={position}", NebulaCore.ColorRules[0]);
+                                logged = true;
+                            }
+                            // leave remaining pixels transparent
+                            return colorArray;
+                        }
                         r = img.ImageData[position++];
                         g = img.ImageData[position++];
                         b = img.ImageData[position++];
@@ -96,6 +118,15 @@ namespace Nebula.Core.Utilities
 
                     if (rle && --command == 0)
                     {
+                        if (position >= len)
+                        {
+                            if (!logged)
+                            {
+                                Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 command underflow handle={img.Handle} gm={img.GraphicMode} size={img.Width}x{img.Height} flags={img.Flags.Value} imageDataLen={len} pos={position}", NebulaCore.ColorRules[0]);
+                                logged = true;
+                            }
+                            return colorArray;
+                        }
                         command = img.ImageData[position++];
                         rleCommander = false;
                         rleLoop = false;
@@ -107,10 +138,20 @@ namespace Nebula.Core.Utilities
                         }
                         else if (command == 0)
                             rleLoop = true;
+
+                        if (trace)
+                        {
+                            Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 trace cmd handle={img.Handle} y={y} x={x} pos={position} cmd={command} commander={rleCommander} loop={rleLoop}", NebulaCore.ColorRules[4]);
+                        }
                     }
                 }
 
-                position += pad * 3;
+                position += pad;
+
+                if (trace)
+                {
+                    Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 trace row handle={img.Handle} y={y} rowStart={rowStart} rowEnd={position} cmd={command} commander={rleCommander} loop={rleLoop} pad={pad}", NebulaCore.ColorRules[4]);
+                }
             }
 
             if (img.Flags["Alpha"])
@@ -121,6 +162,15 @@ namespace Nebula.Core.Utilities
                 {
                     for (int x = 0; x < img.Width; x++)
                     {
+                        if (position >= len)
+                        {
+                            if (!logged)
+                            {
+                                Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 alpha underflow handle={img.Handle} gm={img.GraphicMode} size={img.Width}x{img.Height} flags={img.Flags.Value} imageDataLen={len} pos={position}", NebulaCore.ColorRules[0]);
+                                logged = true;
+                            }
+                            return colorArray;
+                        }
                         colorArray[(y * aStride) + (x * 4) + 3] = img.ImageData[position];
                         position += 1;
                     }

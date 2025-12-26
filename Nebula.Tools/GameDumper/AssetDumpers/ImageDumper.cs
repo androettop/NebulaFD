@@ -1,4 +1,5 @@
-﻿using Nebula;
+﻿using System;
+using Nebula;
 using Nebula.Core.Data.Chunks.BankChunks.Images;
 using Nebula.Core.Utilities;
 using Nebula.Tools.GameDumper;
@@ -25,10 +26,22 @@ namespace GameDumper.AssetDumpers
             {
                 Task imgTask = Task.Factory.StartNew(() =>
                 {
-                    Bitmap bmp = image.GetBitmap();
-                    bmp.Save(path + image.Handle + ".png");
-                    image.DisposeBmp();
-                    task.Value++;
+                    try
+                    {
+                        Bitmap bmp = image.GetBitmap();
+                        bmp.Save(path + image.Handle + ".png");
+                        image.DisposeBmp();
+                    }
+                    catch (Exception ex)
+                    {
+                        // Log with details to diagnose corrupt image data without stopping the whole dump.
+                        Logger.LogType(typeof(ImageDumper), $"Image {image.Handle} failed gm={image.GraphicMode} size={image.Width}x{image.Height} flags={image.Flags.Value} imageData={image.ImageData.Length}: {ex}", NebulaCore.ColorRules[0]);
+                        AnsiConsole.MarkupLine($"[red]Image {image.Handle} failed: {ex.Message}[/]");
+                    }
+                    finally
+                    {
+                        task.Increment(1);
+                    }
                 });
                 imgTasks.Add(imgTask);
             }

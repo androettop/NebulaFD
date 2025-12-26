@@ -1,5 +1,6 @@
 ﻿using Nebula.Core.Data.Chunks.BankChunks.Fonts;
 using Nebula.Core.Memory;
+using Nebula.Core.Utilities;
 
 namespace Nebula.Core.Data.Chunks.BankChunks.Sounds
 {
@@ -29,18 +30,32 @@ namespace Nebula.Core.Data.Chunks.BankChunks.Sounds
             {
                 SoundBank bnk = NebulaCore.PackageData.SoundBank;
                 ByteReader bnkReader = new ByteReader(bnk.ChunkData);
-                int count = bnk.Count;
-                if (Offsets.Length > 0)
-                    count = Offsets.Length;
+                int count = Offsets.Length > 0 ? Math.Min(Offsets.Length, bnk.Count) : bnk.Count;
                 for (int i = 0; i < count; i++)
                 {
-                    Sound snd = new Sound();
-                    if (Offsets.Length > 0 && Offsets[i] == 0)
-                        continue;
                     if (Offsets.Length > 0)
-                        bnkReader.Seek(Offsets[i] - 4);
-                    snd.ReadCCN(bnkReader);
-                    bnk[snd.Handle] = snd;
+                    {
+                        int off = Offsets[i];
+                        if (off == 0)
+                            continue; // empty slot
+                        if (off < 4 || off >= bnkReader.Size())
+                        {
+                            Logger.LogType(typeof(SoundOffsets), $"Invalid sound offset index={i} off={off} size={bnkReader.Size()}", NebulaCore.ColorRules[0]);
+                            continue;
+                        }
+                        bnkReader.Seek(off - 4);
+                    }
+
+                    try
+                    {
+                        Sound snd = new Sound();
+                        snd.ReadCCN(bnkReader);
+                        bnk[snd.Handle] = snd;
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.LogType(typeof(SoundOffsets), $"Failed to read sound index={i}: {ex.Message}", NebulaCore.ColorRules[0]);
+                    }
                 }
             }
         }
