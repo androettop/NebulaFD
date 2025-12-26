@@ -57,13 +57,23 @@ namespace Nebula.Core.Utilities
             int command = img.ImageData[position];
             bool rleLoop = false;
             bool rleCommander = false;
-            bool trace = img.Handle == 2 || img.Handle == 3;
+            bool trace = img.Handle == 3 || img.Handle == 116 || img.Handle == 122 || img.Handle == 123;
+            
+            // Apply pixel remapping for images with (width*3) % 4 == 1
+            bool remapPixels = rle && (img.Width * 3) % 4 == 1;
+            
             if (rle)
                 position++;
 
             if (trace)
             {
-                Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 trace start handle={img.Handle} gm={img.GraphicMode} size={img.Width}x{img.Height} flags={img.Flags.Value} len={img.ImageData.Length} rle={rle} pad={pad} cmd={command}", NebulaCore.ColorRules[4]);
+                Logger.LogType(typeof(ImageTranslatorCPU), $"h={img.Handle} {img.Width}x{img.Height} pad={pad} len={img.ImageData.Length}", NebulaCore.ColorRules[4]);
+                
+                // Dump first 300 bytes of raw ImageData for analysis
+                string hex = "";
+                for (int i = 0; i < Math.Min(300, img.ImageData.Length); i++)
+                    hex += img.ImageData[i].ToString("X2") + " ";
+                Logger.LogType(typeof(ImageTranslatorCPU), $"First 300 bytes: {hex}", NebulaCore.ColorRules[4]);
             }
 
             byte r = 0;
@@ -74,6 +84,9 @@ namespace Nebula.Core.Utilities
             for (int y = 0; y < img.Height; y++)
             {
                 int rowStart = position;
+                int pixelsInRow = 0;
+                bool skipNextPixel = remapPixels; // Skip 1st pixel of each row for problematic images
+                
                 for (int x = 0; x < img.Width; x++)
                 {
                     if (!rle || !rleLoop || rleCommander)
@@ -92,6 +105,29 @@ namespace Nebula.Core.Utilities
                         g = img.ImageData[position++];
                         b = img.ImageData[position++];
                         rleLoop = true;
+                    }
+
+                    // If we need to skip this pixel, read it but don't write
+                    if (skipNextPixel)
+                    {
+                        skipNextPixel = false;
+                        if (rle && --command == 0)
+                        {
+                            if (position >= len)
+                                return colorArray;
+                            command = img.ImageData[position++];
+                            rleCommander = false;
+                            rleLoop = false;
+                            if (command > 128)
+                            {
+                                command -= 128;
+                                rleCommander = true;
+                            }
+                            else if (command == 0)
+                                rleLoop = true;
+                        }
+                        x--; // re-process position for next pixel
+                        continue;
                     }
 
                     int newPos = (y * stride) + (x * 4);
@@ -116,6 +152,8 @@ namespace Nebula.Core.Utilities
                             colorArray[newPos + 3] = 0;
                     }
 
+                    pixelsInRow++;
+                    
                     if (rle && --command == 0)
                     {
                         if (position >= len)
@@ -139,19 +177,16 @@ namespace Nebula.Core.Utilities
                         else if (command == 0)
                             rleLoop = true;
 
-                        if (trace)
-                        {
-                            Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 trace cmd handle={img.Handle} y={y} x={x} pos={position} cmd={command} commander={rleCommander} loop={rleLoop}", NebulaCore.ColorRules[4]);
-                        }
+                        // Removed detailed cmd logging
                     }
                 }
 
-                position += pad;
-
                 if (trace)
                 {
-                    Logger.LogType(typeof(ImageTranslatorCPU), $"Normal24 trace row handle={img.Handle} y={y} rowStart={rowStart} rowEnd={position} cmd={command} commander={rleCommander} loop={rleLoop} pad={pad}", NebulaCore.ColorRules[4]);
+                    Logger.LogType(typeof(ImageTranslatorCPU), $"h={img.Handle} y={y} pixels={pixelsInRow} pos={position} rowStart={rowStart}", NebulaCore.ColorRules[3]);
                 }
+                
+                position += pad;
             }
 
             if (img.Flags["Alpha"])
